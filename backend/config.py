@@ -31,11 +31,14 @@ class Config:
     CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
 
     MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+    # Cấu hình Connection Pool cho Cloud MySQL (Aiven / Render)
+    # Giới hạn tối đa 2-5 kết nối/worker để không bao giờ chạm trần 20 kết nối của Aiven Free Tier
     SQLALCHEMY_ENGINE_OPTIONS = {
-        "pool_pre_ping": True,
-        "connect_args": {"connect_timeout": 5},
-    }
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        "pool_pre_ping": True,
-        "connect_args": {"connect_timeout": 5},
+        "pool_size": 2,          # Tối đa 2 kết nối thường trực cho mỗi worker
+        "max_overflow": 3,       # Cho phép bùng nổ tối đa 3 kết nối khi tải cao (tối đa 5 kết nối/worker)
+        "pool_recycle": 280,     # Tự động làm mới kết nối sau 280s (trước khi Aiven đóng timeout 300s)
+        "pool_timeout": 15,      # Chờ tối đa 15s nếu pool đang bận
+        "pool_pre_ping": True,   # Kiểm tra kết nối còn sống trước khi query (loại bỏ kết nối chết)
+        "connect_args": {"connect_timeout": 10},
     }
