@@ -174,6 +174,10 @@ def create_app():
             app.logger.warning(f"Auto activity log error: {e}")
         return response
 
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        db.session.remove()
+
     return app
 
 
