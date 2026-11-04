@@ -1,3 +1,4 @@
+import re
 from flask import Flask
 from config import Config
 from extensions import db
@@ -20,12 +21,9 @@ def create_app():
     app.url_map.strict_slashes = False
 
     allowed_origins = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-        "*",
-        "https://creative-industry-center.vercel.app"
+        re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"),
+        re.compile(r"^https://.*\.vercel\.app$"),
+        "https://creative-industry-center.vercel.app",
     ]
     CORS(
         app,

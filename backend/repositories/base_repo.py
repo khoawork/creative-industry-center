@@ -28,7 +28,8 @@ def getPageBySlug(slug: str = "home") -> Optional[Page]:
 
 def getAllPages() -> List[Page]:
     """Lấy danh sách tất cả các trang (các mục header) theo thứ tự order_index"""
-    return Page.query.order_by(Page.order_index.asc(), Page.id.asc()).all()
+    pages = Page.query.all()
+    return sorted(pages, key=lambda p: (getattr(p, 'order_index', 0) or 0, getattr(p, 'id', 0) or 0))
 
 
 def createPage(name: str, slug: str, props: Optional[dict] = None) -> Page:

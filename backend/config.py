@@ -40,5 +40,8 @@ class Config:
         "pool_recycle": 280,     # Tự động làm mới kết nối sau 280s (trước khi Aiven đóng timeout 300s)
         "pool_timeout": 15,      # Chờ tối đa 15s nếu pool đang bận
         "pool_pre_ping": True,   # Kiểm tra kết nối còn sống trước khi query (loại bỏ kết nối chết)
-        "connect_args": {"connect_timeout": 10},
+        "connect_args": {
+            "connect_timeout": 10,
+            "init_command": "SET SESSION sort_buffer_size = 4194304",  # Tăng sort buffer lên 4MB chống lỗi 1038
+        },
     }
