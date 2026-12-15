@@ -25,11 +25,14 @@ def create_app():
         re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"),
         re.compile(r"^https://.*\.vercel\.app$"),
         "https://creative-industry-center.vercel.app",
+        "https://www.congnghiepsangtao.vn",
+        "https://congnghiepsangtao.vn",
     ]
     CORS(
         app,
         resources={r"/*": {"origins": allowed_origins}},
         supports_credentials=True,
+        max_age=600,
     )
 
     db.init_app(app)
