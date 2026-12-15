@@ -1,6 +1,7 @@
 import os
-from urllib.parse import parse_qs, quote_plus, unquote, urlparse
+from urllib.parse import unquote
 from dotenv import dotenv_values, load_dotenv
+from sqlalchemy.engine import URL, make_url
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 _env_path = os.path.join(basedir, ".env")
@@ -14,55 +15,72 @@ def _get_db_setting(upper_key: str, lower_key: str, default: str = "") -> str:
     return os.getenv(upper_key) or _env_file.get(lower_key) or default
 
 
-def _extract_schema_from_url(db_url: str) -> str:
-    """Tách tên schema từ ?options=-csearch_path=... trong DATABASE_URL nếu có."""
-    try:
-        parsed = urlparse(db_url)
-        options_list = parse_qs(parsed.query).get("options", [])
-        for opt in options_list:
-            decoded = unquote(opt)
-            if "search_path=" in decoded:
-                raw_path = decoded.split("search_path=", 1)[1].split()[0]
-                first_schema = raw_path.split(",")[0].strip().strip('"').strip("'")
-                if first_schema:
-                    return first_schema
-    except Exception:
-        pass
+def _extract_schema_from_url(url: URL) -> str:
+    """Đọc schema đầu tiên trong search_path của PostgreSQL."""
+    for option in url.normalized_query.get("options", ()):
+        _, marker, search_path = unquote(option).partition("search_path=")
+        if marker and (names := search_path.split()):
+            if schema := names[0].split(",", 1)[0].strip("\"'"):
+                return schema
     return ""
 
 
-def _build_database_uri() -> tuple[str, bool, str]:
-    """Tạo SQLAlchemy URI cho Supabase PostgreSQL. Trả về (uri, is_remote, schema)."""
-    db_url = os.getenv("DATABASE_URL") or os.getenv("SUPABASE_DB_URL")
-    explicit_schema = _get_db_setting("DB_SCHEMA", "schema", "")
-    if db_url:
-        db_url = db_url.strip()
-        if db_url.startswith("postgres://"):
-            db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
-        elif db_url.startswith("postgresql://"):
-            db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
-        is_remote = "localhost" not in db_url and "127.0.0.1" not in db_url
-        schema = explicit_schema or _extract_schema_from_url(db_url) or "industry_center"
-        return db_url, is_remote, schema
-
-    db_user = _get_db_setting("DB_USER", "user", "postgres")
-    db_password = _get_db_setting("DB_PASSWORD", "password", "")
-    db_host = _get_db_setting("DB_HOST", "host", "127.0.0.1")
-    db_port = int(_get_db_setting("DB_PORT", "port", "5432"))
-    db_name = _get_db_setting("DB_NAME", "database", "postgres")
-    schema = explicit_schema or "industry_center"
-
-    encoded_user = quote_plus(db_user)
-    encoded_password = quote_plus(db_password)
-    uri = f"postgresql+psycopg2://{encoded_user}:{encoded_password}@{db_host}:{db_port}/{db_name}"
-    is_remote = db_host not in ("127.0.0.1", "localhost")
-    return uri, is_remote, schema
+def _is_aiven_mysql(host: str | None) -> bool:
+    host = (host or "").lower().rstrip(".")
+    return host.startswith("mysql-") and host.endswith(".aivencloud.com")
 
 
-_SQLALCHEMY_DATABASE_URI, _IS_REMOTE_DB, _DB_SCHEMA = _build_database_uri()
+def _build_database_url() -> URL:
+    raw_url = (os.getenv("DATABASE_URL") or "").strip() or (os.getenv("SUPABASE_DB_URL") or "").strip()
+    if raw_url:
+        url = make_url(raw_url)
+    else:
+        host = _get_db_setting("DB_HOST", "host", "127.0.0.1")
+        driver = os.getenv("DB_DRIVER", "").strip().lower()
+        if not driver:
+            driver = "mysql" if _is_aiven_mysql(host) else "postgresql"
+        if driver not in {"mysql", "postgresql"}:
+            raise ValueError("DB_DRIVER must be mysql or postgresql.")
+        is_mysql = driver == "mysql"
+        url = URL.create(
+            driver,
+            username=_get_db_setting("DB_USER", "user", "root" if is_mysql else "postgres"),
+            password=_get_db_setting("DB_PASSWORD", "password"),
+            host=host,
+            port=int(_get_db_setting("DB_PORT", "port", "3306" if is_mysql else "5432")),
+            database=_get_db_setting("DB_NAME", "database", "industry" if is_mysql else "postgres"),
+        )
+
+    if url.drivername in {"postgres", "postgresql"}:
+        url = url.set(drivername="postgresql+psycopg2")
+    elif url.drivername == "mysql":
+        url = url.set(drivername="mysql+pymysql")
+
+    if url.drivername == "mysql+pymysql":
+        query = {"charset": url.query.get("charset", "utf8mb4")}
+        if ca_file := os.getenv("DB_SSL_CA", "").strip():
+            query.update(ssl_ca=ca_file, ssl_check_hostname="true")
+        return url.update_query_dict(query)
+    if url.drivername != "postgresql+psycopg2":
+        raise ValueError("Use a mysql:// or postgresql:// database URL.")
+    if _is_aiven_mysql(url.host):
+        raise ValueError("Aiven MySQL requires a mysql:// DATABASE_URL or DB_DRIVER=mysql with DB_* settings.")
+    if url.host not in {None, "localhost", "127.0.0.1", "::1"} and "sslmode" not in url.query:
+        url = url.update_query_dict({"sslmode": "require"})
+    return url
+
+
+_DATABASE_URL = _build_database_url()
 _CONNECT_ARGS = {"connect_timeout": 10}
-if _IS_REMOTE_DB and "sslmode=" not in _SQLALCHEMY_DATABASE_URI:
-    _CONNECT_ARGS["sslmode"] = "require"
+_DB_SCHEMA = None
+if _DATABASE_URL.get_backend_name() == "postgresql":
+    _DB_SCHEMA = (
+        _get_db_setting("DB_SCHEMA", "schema")
+        or _extract_schema_from_url(_DATABASE_URL)
+        or "industry_center"
+    )
+else:
+    _CONNECT_ARGS["init_command"] = "SET SESSION sort_buffer_size = 4194304"
 
 
 class Config:
@@ -73,15 +91,10 @@ class Config:
     DEFAULT_PAGE_SIZE = 10
     MAX_PAGE_SIZE = 100
 
-    # Cấu hình Database Supabase PostgreSQL
-    DB_USER = _get_db_setting("DB_USER", "user", "postgres")
-    DB_PASSWORD = _get_db_setting("DB_PASSWORD", "password", "")
-    DB_HOST = _get_db_setting("DB_HOST", "host", "127.0.0.1")
-    DB_PORT = int(_get_db_setting("DB_PORT", "port", "5432"))
-    DB_NAME = _get_db_setting("DB_NAME", "database", "postgres")
+    # Cấu hình cơ sở dữ liệu
     DB_SCHEMA = _DB_SCHEMA
 
-    SQLALCHEMY_DATABASE_URI = _SQLALCHEMY_DATABASE_URI
+    SQLALCHEMY_DATABASE_URI = _DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Cấu hình lưu trữ file: Vietnix Object Storage (S3-compatible)
@@ -96,8 +109,7 @@ class Config:
 
     MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
-    # Cấu hình Connection Pool cho Supabase PostgreSQL (Transaction Pooler / PgBouncer)
-    # schema_translate_map ép toàn bộ bảng SQLAlchemy vào đúng schema DB_SCHEMA (industry_center)
+    # Giới hạn số kết nối trên mỗi worker.
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_size": 2,
         "max_overflow": 3,
@@ -105,7 +117,8 @@ class Config:
         "pool_timeout": 15,
         "pool_pre_ping": True,
         "connect_args": _CONNECT_ARGS,
-        "execution_options": {
-            "schema_translate_map": {None: _DB_SCHEMA},
-        },
     }
+    if _DB_SCHEMA:
+        SQLALCHEMY_ENGINE_OPTIONS["execution_options"] = {
+            "schema_translate_map": {None: _DB_SCHEMA},
+        }
