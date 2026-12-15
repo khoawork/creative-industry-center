@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ChevronsLeft, X, LogOut } from "lucide-react";
-import logo from "../../assets/shared/logo/creative-industry-center-logo.png";
+import logo from "../../assets/shared/logo/creative-industry-center-logo.webp";
 import { site } from "../../config/shared/site.js";
 import { adminGroups, adminRoot } from "../../config/Admin/adminNavigation.js";
 

@@ -249,7 +249,7 @@ def reorder_pages():
 
 @base_api.route("/upload", methods=["POST"])
 def upload_image_endpoint():
-    """Tải ảnh hoặc tài liệu (PDF) lên Cloudinary và trả về URL"""
+    """Tải ảnh hoặc tài liệu (PDF) lên Vietnix Object Storage và trả về URL"""
     file = request.files.get("file") or request.files.get("image") or request.files.get("document")
     if not file:
         return error_response(message="Không tìm thấy file tải lên.", status_code=400)

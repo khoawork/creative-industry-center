@@ -1,5 +1,5 @@
 import { useSiteSettings } from '../../context/SiteSettingsContext.jsx'
-import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.png'
+import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.webp'
 
 export default function ContactHero({ intro = {} }) {
   const { settings } = useSiteSettings()

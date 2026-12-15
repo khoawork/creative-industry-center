@@ -1,37 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Lock, User, Eye, EyeOff, ShieldAlert, ArrowRight, RefreshCw, Sparkles, KeyRound } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, ShieldAlert, ArrowRight, RefreshCw, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
-import logo from '../../assets/shared/logo/creative-industry-center-logo.png';
+import logo from '../../assets/shared/logo/creative-industry-center-logo.webp';
 import { site } from '../../config/shared/site.js';
 
-// --- PKCE Helpers cho SSO (khi người dùng chủ động nhấn đăng nhập SSO) ---
-function generateRandomString(length = 64) {
-  const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
-  let result = '';
-  const values = new Uint8Array(length);
-  window.crypto.getRandomValues(values);
-  for (let i = 0; i < length; i++) {
-    result += charset[values[i] % charset.length];
-  }
-  return result;
-}
-
-async function sha256(plain) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(plain);
-  return window.crypto.subtle.digest('SHA-256', data);
-}
-
-function base64UrlEncode(str) {
-  return btoa(String.fromCharCode.apply(null, new Uint8Array(str)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
 export default function AdminLogin() {
-  const { login, loginWithSSO, isAuthenticated } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -39,40 +14,15 @@ export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [ssoLoading, setSsoLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const from = location.state?.from?.pathname || '/admin';
 
-  // Tự động chuyển hướng nếu đã đăng nhập; chỉ xử lý SSO khi có ?code= trên URL callback
   useEffect(() => {
     if (isAuthenticated) {
       navigate(from, { replace: true });
-      return;
     }
-
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-
-    // Chỉ khi có mã code trả về từ Keycloak mới kích hoạt xác thực SSO
-    if (code) {
-      setSsoLoading(true);
-      const redirectUri = window.location.origin + window.location.pathname;
-      const verifier = sessionStorage.getItem('sso_code_verifier') || '';
-
-      loginWithSSO(code, redirectUri, verifier)
-        .then(() => {
-          sessionStorage.removeItem('sso_code_verifier');
-          window.history.replaceState({}, document.title, window.location.pathname);
-          navigate(from, { replace: true });
-        })
-        .catch((error) => {
-          const msg = error.response?.data?.message || 'Xác thực qua SSO Hub không thành công.';
-          setErrorMessage(msg);
-          setSsoLoading(false);
-        });
-    }
-  }, [isAuthenticated, loginWithSSO, navigate, from]);
+  }, [isAuthenticated, navigate, from]);
 
   // Xử lý đăng nhập thông thường bằng form Username & Password
   const handleSubmit = async (e) => {
@@ -92,37 +42,6 @@ export default function AdminLogin() {
       setErrorMessage(msg);
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Tùy chọn chuyển hướng sang SSO Hub Keycloak (chỉ khi người dùng chủ động click)
-  const handleSSORedirect = async () => {
-    try {
-      setSsoLoading(true);
-      setErrorMessage('');
-
-      const verifier = generateRandomString(64);
-      sessionStorage.setItem('sso_code_verifier', verifier);
-
-      const hashed = await sha256(verifier);
-      const challenge = base64UrlEncode(hashed);
-
-      const redirectUri = window.location.origin + window.location.pathname;
-      const keycloakUrl = import.meta.env.VITE_KEYCLOAK_AUTH_URL || 'http://localhost:8888/realms/sso-platform/protocol/openid-connect/auth';
-      const clientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'app-a';
-
-      const authUrl = `${keycloakUrl}?` +
-        `client_id=${encodeURIComponent(clientId)}` +
-        `&response_type=code` +
-        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-        `&scope=openid profile email` +
-        `&code_challenge=${encodeURIComponent(challenge)}` +
-        `&code_challenge_method=S256`;
-
-      window.location.href = authUrl;
-    } catch (err) {
-      setErrorMessage('Không thể khởi tạo phiên SSO: ' + err.message);
-      setSsoLoading(false);
     }
   };
 
@@ -206,7 +125,7 @@ export default function AdminLogin() {
 
             <button
               type="submit"
-              disabled={loading || ssoLoading}
+              disabled={loading}
               className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#710008] to-[#91131c] hover:from-[#840610] hover:to-[#a31923] text-white shadow-lg shadow-[#710008]/30 transition-all active:scale-[0.99] disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
@@ -222,37 +141,6 @@ export default function AdminLogin() {
               )}
             </button>
           </form>
-
-          {/* Phân cách hoặc đăng nhập SSO */}
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#39321f]"></div>
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-[#1e1e1a] px-3 text-[#b8aa85]/60 text-[11px]">
-                Hoặc tùy chọn
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSSORedirect}
-            disabled={ssoLoading || loading}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-medium text-xs bg-[#141412] hover:bg-[#252520] border border-[#39321f] text-[#d49520] hover:text-[#f0b542] transition cursor-pointer disabled:opacity-50"
-          >
-            {ssoLoading ? (
-              <>
-                <RefreshCw size={14} className="animate-spin text-[#d49520]" />
-                <span>Đang kết nối SSO Hub...</span>
-              </>
-            ) : (
-              <>
-                <KeyRound size={15} />
-                <span>Đăng nhập bằng SSO Hub (Keycloak)</span>
-              </>
-            )}
-          </button>
 
           {/* Footer Card */}
           <div className="mt-6 pt-5 border-t border-[#39321f]/60 text-center">

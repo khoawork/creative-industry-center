@@ -3,6 +3,7 @@ from flask import Flask
 from config import Config
 from extensions import db
 from utils.error import register_error_handlers
+from utils.public_response_cache import init_public_response_cache
 from flask_cors import CORS
 
 try:
@@ -34,67 +35,47 @@ def create_app():
     db.init_app(app)
 
     with app.app_context():
-        db.create_all()
-        try:
+        db_schema = app.config.get("DB_SCHEMA")
+        if db_schema and db.engine.dialect.name == "postgresql":
             from sqlalchemy import text
 
+            preparer = db.engine.dialect.identifier_preparer
+            quoted_schema = preparer.quote(db_schema)
+            db.session.execute(text(f"CREATE SCHEMA IF NOT EXISTS {quoted_schema}"))
+            db.session.commit()
+
+        db.create_all()
+        try:
+            from sqlalchemy import inspect, text
+
+            inspector = inspect(db.engine)
+            preparer = db.engine.dialect.identifier_preparer
+
             migrations = [
-                (
-                    "page",
-                    "is_visible",
-                    "ALTER TABLE page ADD COLUMN is_visible BOOLEAN NOT NULL DEFAULT TRUE",
-                ),
-                (
-                    "page",
-                    "order_index",
-                    "ALTER TABLE page ADD COLUMN order_index INT NOT NULL DEFAULT 0",
-                ),
-                (
-                    "event",
-                    "event_date",
-                    "ALTER TABLE event ADD COLUMN event_date DATE NULL AFTER location",
-                ),
-                (
-                    "award",
-                    "code",
-                    "ALTER TABLE award ADD COLUMN code VARCHAR(50) NULL AFTER id",
-                ),
-                (
-                    "award",
-                    "icon",
-                    "ALTER TABLE award ADD COLUMN icon VARCHAR(255) NULL AFTER image",
-                ),
-                (
-                    "award",
-                    "year",
-                    "ALTER TABLE award ADD COLUMN year INT NULL AFTER props",
-                ),
-                (
-                    "project",
-                    "code",
-                    "ALTER TABLE project ADD COLUMN code VARCHAR(50) NULL AFTER id",
-                ),
-                (
-                    "form_submission",
-                    "is_read",
-                    "ALTER TABLE form_submission ADD COLUMN is_read BOOLEAN NOT NULL DEFAULT FALSE",
-                ),
-                (
-                    "user",
-                    "keycloak_id",
-                    "ALTER TABLE `user` ADD COLUMN keycloak_id VARCHAR(64) UNIQUE NULL AFTER id",
-                ),
+                ("page", "is_visible", "is_visible BOOLEAN NOT NULL DEFAULT TRUE"),
+                ("page", "order_index", "order_index INT NOT NULL DEFAULT 0"),
+                ("event", "event_date", "event_date DATE NULL"),
+                ("award", "code", "code VARCHAR(50) NULL"),
+                ("award", "icon", "icon VARCHAR(255) NULL"),
+                ("award", "year", "year INT NULL"),
+                ("project", "code", "code VARCHAR(50) NULL"),
+                ("form_submission", "is_read", "is_read BOOLEAN NOT NULL DEFAULT FALSE"),
             ]
-            for table, col, sql in migrations:
+            for table, col, col_def in migrations:
                 try:
                     existing_cols = [
-                        row[0]
-                        for row in db.session.execute(
-                            text(f"DESCRIBE `{table}`")
-                        ).fetchall()
+                        c["name"]
+                        for c in inspector.get_columns(table, schema=db_schema)
                     ]
                     if col not in existing_cols:
-                        db.session.execute(text(sql))
+                        quoted_table = (
+                            f"{preparer.quote(db_schema)}.{preparer.quote(table)}"
+                            if db_schema
+                            else preparer.quote(table)
+                        )
+                        db.session.execute(
+                            text(f"ALTER TABLE {quoted_table} ADD COLUMN {col_def}")
+                        )
                         db.session.commit()
                         app.logger.info(f"Schema migration: Added column {table}.{col}")
                 except Exception as ex:
@@ -161,6 +142,7 @@ def create_app():
     app.register_blueprint(training_page_api)
     app.register_blueprint(forum_page_api)
     app.register_blueprint(site_api)
+    init_public_response_cache(app)
 
     @app.after_request
     def record_activity_log(response):

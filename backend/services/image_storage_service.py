@@ -5,7 +5,7 @@ import warnings
 from flask import current_app
 from PIL import Image, UnidentifiedImageError
 
-from services import cloudinary_storage
+from services import vietnix_storage
 from utils.error import InternalServerError, ValidationError
 
 
@@ -62,7 +62,12 @@ def upload_image(file, folder="awards", max_url_length=255):
 
     with BytesIO(content) as stream:
         stream.name = f"image.{extension}"
-        image_url = cloudinary_storage.upload(stream, folder=folder)
+        image_url = vietnix_storage.upload(
+            stream,
+            folder=folder,
+            resource_type="image",
+            content_type=f"image/{'jpeg' if extension == 'jpg' else extension}",
+        )
 
     if len(image_url) > max_url_length:
         raise InternalServerError(
@@ -93,11 +98,12 @@ def upload_document(file, folder="documents", max_url_length=500):
 
     with BytesIO(content) as stream:
         stream.name = f"doc_{uuid4().hex}.pdf"
-        doc_url = cloudinary_storage.upload(
+        doc_url = vietnix_storage.upload(
             stream,
             folder=folder,
             resource_type="raw",
             public_id=f"{folder}/{uuid4().hex}.pdf",
+            content_type="application/pdf",
         )
 
     if len(doc_url) > max_url_length:
@@ -135,11 +141,11 @@ def upload_video(file, folder="forum/hero", max_url_length=500):
 
     with BytesIO(content) as stream:
         stream.name = f"video_{uuid4().hex}.{ext}"
-        video_url = cloudinary_storage.upload(
+        video_url = vietnix_storage.upload(
             stream,
             folder=folder,
             resource_type="video",
-            public_id=f"{folder}/{uuid4().hex}",
+            public_id=f"{folder}/{uuid4().hex}.{ext}",
         )
 
     if len(video_url) > max_url_length:

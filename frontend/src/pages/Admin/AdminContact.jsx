@@ -9,7 +9,7 @@ import { CONTACT_PAGE_ID, ContactAPI, contactError, contactValidationErrors, req
 import { DashboardAPI } from '../../api/dashboardApi.js'
 import { UploadAPI } from '../../api/uploadApi.js'
 import { useSiteSettings } from '../../context/SiteSettingsContext.jsx'
-import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.png'
+import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.webp'
 import { adminContactTabs, contactFixedFieldIds } from '../../config/Admin/adminContact.js'
 import { adminButton, adminPrimaryButton } from '../../config/Admin/adminEvents.js'
 import { adminMessages } from '../../data/Admin/adminDashboardData.js'

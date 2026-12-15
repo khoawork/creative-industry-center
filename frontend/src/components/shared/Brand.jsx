@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { site, siteLinks } from '../../config/shared/site.js'
-import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.png'
+import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.webp'
 import { useSiteSettings } from '../../context/SiteSettingsContext.jsx'
 
 export default function Brand({ compact = false, onNavigate }) {

@@ -49,17 +49,15 @@ def get_all_pages() -> List[Dict[str, Any]]:
 
 def get_header_items() -> List[Dict[str, Any]]:
     """Lấy danh sách các trang rút gọn (id, name, slug) phục vụ riêng cho Menu Header (chỉ lấy trang đang hiển thị)"""
-    pages = base_repo.getAllPages()
     return [
         {
             "id": p.id,
             "name": p.name,
             "slug": p.slug,
-            "is_visible": bool(p.is_visible) if hasattr(p, "is_visible") and p.is_visible is not None else True,
-            "order_index": int(p.order_index) if hasattr(p, "order_index") and p.order_index is not None else 0
+            "is_visible": True,
+            "order_index": p.order_index,
         }
-        for p in pages
-        if getattr(p, "is_visible", True) is not False
+        for p in base_repo.get_header_pages()
     ]
 
 

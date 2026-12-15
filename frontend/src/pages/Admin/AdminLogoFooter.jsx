@@ -22,7 +22,7 @@ import {
 import { SiteSettingsAPI } from '../../api/siteSettingsApi.js';
 import { useSiteSettings } from '../../context/SiteSettingsContext.jsx';
 import { AdminPageHeader, AdminTabs, AdminToast, AdminButton, AdminCard } from '../../components/Admin/Common';
-import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.png';
+import defaultLogo from '../../assets/shared/logo/creative-industry-center-logo.webp';
 
 const TABS = [
   { id: 'brand', label: 'Nhận diện & Logo', icon: Building },

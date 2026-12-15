@@ -1,9 +1,12 @@
+import { useEffect } from 'react'
 import HomeHero from '../../components/Home/HomeHero.jsx'
 import { AboutSection, EventsSection, AwardsSection, ProjectsSection, TrainingSection } from '../../components/Home/HomeSections.jsx'
 import useHome from '../../hooks/Home/useHome.js'
+import { initializeWow } from '../../wow.js'
 
 export default function HomePage() {
   const home = useHome()
+  useEffect(initializeWow, [])
 
   return (
     <>

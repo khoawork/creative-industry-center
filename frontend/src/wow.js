@@ -2,7 +2,7 @@ let wowInstance = null
 
 export function initializeWow() {
   if (typeof window.WOW !== 'function') {
-    throw new Error('WOW.js failed to load')
+    return
   }
 
   wowInstance = new window.WOW({ animateClass: 'animate__animated' })

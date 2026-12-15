@@ -1,5 +1,6 @@
 from typing import Any, List, Optional
 from types import SimpleNamespace
+from sqlalchemy import func
 from sqlalchemy.orm.attributes import flag_modified
 from extensions import db
 from models.PageModel import Page
@@ -30,6 +31,16 @@ def getAllPages() -> List[Page]:
     """Lấy danh sách tất cả các trang (các mục header) theo thứ tự order_index"""
     pages = Page.query.all()
     return sorted(pages, key=lambda p: (getattr(p, 'order_index', 0) or 0, getattr(p, 'id', 0) or 0))
+
+
+def get_header_pages():
+    order_index = func.coalesce(Page.order_index, 0)
+    return (
+        db.session.query(Page.id, Page.name, Page.slug, order_index.label("order_index"))
+        .filter(Page.is_visible.is_not(False))
+        .order_by(order_index, Page.id)
+        .all()
+    )
 
 
 def createPage(name: str, slug: str, props: Optional[dict] = None) -> Page:

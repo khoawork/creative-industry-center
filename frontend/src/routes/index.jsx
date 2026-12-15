@@ -1,17 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
-import AboutPage from "../pages/AboutPage.jsx";
-import EventActive from "../pages/eventActivePage";
-import FounderStory from "../pages/founder-story";
-import FounderDetailPage from "../pages/founder-detail";
-import ProjectsPage from "../pages/Projects";
 import HomePage from "../pages/Home/Home";
-import RecordHolder from "../pages/RecordHolder/RecordHolder";
-import ContactPage from "../pages/ContactPage";
-import AwardsPage from "../pages/AwardsPage";
-import ForumPage from "../pages/ForumPage";
 import AdminLoading from "../components/Admin/AdminLoading.jsx";
-import TrainingPage from "../pages/Training/index.jsx";
 import {
   adminItemsById,
   adminModules,
@@ -21,6 +11,17 @@ import {
   adminDemoUser,
   adminUnreadCount,
 } from "../data/Admin/adminDashboardData.js";
+
+const AboutPage = lazy(() => import("../pages/AboutPage.jsx"));
+const EventActive = lazy(() => import("../pages/eventActivePage.jsx"));
+const FounderStory = lazy(() => import("../pages/founder-story.jsx"));
+const FounderDetailPage = lazy(() => import("../pages/founder-detail.jsx"));
+const ProjectsPage = lazy(() => import("../pages/Projects/index.jsx"));
+const RecordHolder = lazy(() => import("../pages/RecordHolder/RecordHolder.jsx"));
+const ContactPage = lazy(() => import("../pages/ContactPage.jsx"));
+const AwardsPage = lazy(() => import("../pages/AwardsPage.jsx"));
+const ForumPage = lazy(() => import("../pages/ForumPage.jsx"));
+const TrainingPage = lazy(() => import("../pages/Training/index.jsx"));
 
 const AdminLayout = lazy(() => import("../layout/Admin/AdminLayout.jsx"));
 const AdminDashboard = lazy(() => import("../pages/Admin/AdminDashboard.jsx"));
@@ -50,7 +51,7 @@ const AdminFormsPage = lazy(() => import("../pages/Admin/AdminFormsPage.jsx"));
 const AdminUsers = lazy(() => import("../pages/Admin/AdminUsers.jsx"));
 const AdminActivities = lazy(() => import("../pages/Admin/AdminActivities.jsx"));
 const AdminForum = lazy(() => import("../pages/Admin/AdminForum.jsx"));
-const AdminLogin = lazy(() => import("../pages/Admin/AdminLogin.jsx"));
+export const AdminLogin = lazy(() => import("../pages/Admin/AdminLogin.jsx"));
 const ProtectedRoute = lazy(() => import("../components/Admin/ProtectedRoute.jsx"));
 
 /* oxlint-enable react/only-export-components */
