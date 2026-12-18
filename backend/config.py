@@ -76,9 +76,12 @@ _DB_SCHEMA = None
 if _DATABASE_URL.get_backend_name() == "postgresql":
     _DB_SCHEMA = (
         _get_db_setting("DB_SCHEMA", "schema")
+        or _DATABASE_URL.normalized_query.get("schema", ("",))[0].strip()
         or _extract_schema_from_url(_DATABASE_URL)
         or "industry_center"
     )
+    # Prisma URL parameters are not valid psycopg2 connection options.
+    _DATABASE_URL = _DATABASE_URL.difference_update_query(["schema", "connection_limit"])
 else:
     _CONNECT_ARGS["init_command"] = "SET SESSION sort_buffer_size = 4194304"
 

@@ -38,7 +38,7 @@ DEFAULT_FOOTER_CONFIG = {
 DEFAULT_SITE_SETTINGS = {
     "logo": "/assets/shared/logo/creative-industry-center-logo.png",
     "company_name": "Trung tâm Công nghiệp Sáng tạo",
-    "company_tagline": "VIỆN KỲ LỤC VIỆT NAM - VIETKINGS",
+    "company_tagline": "VIỆN KỲ LỤC VIỆT NAM - VIETMASTER",
     "footer": DEFAULT_FOOTER_CONFIG
 }
 
